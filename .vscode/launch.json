@@ -1,0 +1,61 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+
+        {
+            "name": "Python: Run Current File",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${file}",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            },
+            "justMyCode": false,
+            "stopOnEntry": false
+        },
+        {
+            "name": "Python: Train NeuralGF",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/train_test.py",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "args": [
+                "--mode=train",
+                "--gpu=0",
+                "--data_set=PCPNet",
+                "--dataset_root=/mnt/d/repo_AI/NeuralGF-main/dataset",
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            },
+            "justMyCode": false
+        },
+        {
+            "name": "Python: Test NeuralGF",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/train_test.py",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "args": [
+                "--mode=test",
+                "--gpu=0",
+                "--data_set=PCPNet",
+                "--ckpt_dir=231007_140818_PCPNet",
+                "--ckpt_iter=20000",
+                "--dataset_root=/mnt/d/repo_AI/NeuralGF-main/dataset",
+                "--save_normal_npy=False",
+                "--save_normal_xyz=True",
+                "--save_mesh=True"
+
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            },
+            "justMyCode": false
+        }
+    ]
+}
