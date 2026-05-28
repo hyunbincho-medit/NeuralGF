@@ -1,6 +1,7 @@
 import os, sys
 import argparse
 import time
+import datetime
 import math
 import numpy as np
 import torch
@@ -21,7 +22,7 @@ def parse_arguments():
     parser.add_argument('--mode', type=str, default='')
     parser.add_argument('--log_root', type=str, default='./log')
     parser.add_argument('--data_set', type=str, default='',
-                        choices=['PCPNet', 'FamousShape', 'FamousShape5k', 'SceneNN', 'Others', 'KITTI_sub', 'Semantic3D', '3DScene', 'WireframePC', 'NestPC', 'Plane'])
+                        choices=['PCPNet', 'FamousShape', 'FamousShape5k', 'SceneNN', 'Others', 'KITTI_sub', 'Semantic3D', '3DScene', 'WireframePC', 'NestPC', 'Plane', 'Medit'])
     ### Train
     parser.add_argument('--seed', type=int, default=2023)
     parser.add_argument('--tag', type=str, default=None)
@@ -165,15 +166,27 @@ def test(data_list):
     logger = creat_logger('test(%d)(%s-%s)' % (PID, args.ckpt_dir, args.ckpt_iter), output_dir)
     logger.info('Command: {}'.format(' '.join(sys.argv)))
 
+    eval_txt_path = os.path.join(output_dir, 'eval_results.txt')
+    with open(eval_txt_path, 'w') as f:
+        f.write('Date    : %s\n' % datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+        f.write('Command : %s\n' % ' '.join(sys.argv))
+        f.write('Ckpt    : %s / iter=%s\n' % (args.ckpt_dir, args.ckpt_iter))
+        f.write('-' * 70 + '\n')
+        f.write('%-30s  %8s  %8s  %8s  %8s  %8s\n' % ('shape_name', 'RMSE_U', 'RMSE_O', 'P90(%)', 'Infer(s)', 'VRAM(MB)'))
+        f.write('-' * 70 + '\n')
+
     trainable_num = sum(p.numel() for p in my_model.parameters() if p.requires_grad)
-    logger.info('Num_params_trainable: %d' % trainable_num)
+    logger.info(f'Num_params_trainable: {trainable_num:,}')
 
     max_n = int(2e5)
     list_bad = {}
     list_rms = []
     list_rms_o = []
     list_p90 = []
+    list_infer_time = []
+    list_vram_used = []
     time_sum = 0
+    infer_time_sum = 0
 
     for shape_idx, shape_name in enumerate(test_set.cur_sets):
         ### load the trained model
@@ -181,7 +194,7 @@ def test(data_list):
         if not os.path.exists(ckpt_path):
             logger.info('File not exist: ' + ckpt_path)
             continue
-        my_model.load_state_dict(torch.load(ckpt_path, map_location=_device), strict=False)
+        my_model.load_state_dict(torch.load(ckpt_path, map_location=_device), strict=True)
 
         ### load a point cloud and shuffle the order of points
         pcl_raw, nor_gt = test_set.get_data(shape_name)         # (N, 3)
@@ -193,6 +206,9 @@ def test(data_list):
 
         ### if there are too many points, the point cloud will be processed in batches,
         ### the number of output vectors may be less than the number of initial points (decided by remainder).
+        torch.cuda.reset_peak_memory_stats(_device)
+        vram_before = torch.cuda.memory_allocated(_device)
+        infer_start = time.time()
         if num_point <= max_n:
             pcl_source = torch.from_numpy(pcl).float().to(_device)
             with torch.no_grad():
@@ -210,6 +226,13 @@ def test(data_list):
                     grad_norm_s = my_model(pcl_source[max_n*i:max_n*(i+1)].to(_device))
                     grad_norm[max_n*i:max_n*(i+1)] = grad_norm_s.cpu().detach().numpy()
             grad_norm = grad_norm[:max_n*k-remainder]
+
+        infer_time = time.time() - infer_start
+        infer_time_sum += infer_time
+        list_infer_time.append(infer_time)
+        vram_peak = torch.cuda.max_memory_allocated(_device)
+        vram_used = (vram_peak - vram_before) / 1024 ** 2
+        list_vram_used.append(vram_used)
 
         ### reorder and normalize the vectors, eliminate zero values
         pred_norm = np.zeros_like(grad_norm)
@@ -269,7 +292,9 @@ def test(data_list):
         list_p90.append(p90)
         if np.mean(p90) < 90.0:
             list_bad[shape_name] = p90
-        logger.info('RMSE_U: %.3f, RMSE_O: %.3f, Correct orientation: %.3f %% (%s)' % (rms, rms_o, p90, shape_name))
+        logger.info('RMSE_U: %.3f, RMSE_O: %.3f, Correct orientation: %.3f %%, Infer time: %.3f sec, VRAM: %.1f MB (%s)' % (rms, rms_o, p90, infer_time, vram_used, shape_name))
+        with open(eval_txt_path, 'a') as f:
+            f.write('%-30s  %8.3f  %8.3f  %8.3f  %8.3f  %8.1f\n' % (shape_name, rms, rms_o, p90, infer_time, vram_used))
 
         if args.save_mesh:
             mesh_dir = os.path.join(output_dir, 'recon_mesh')
@@ -279,8 +304,12 @@ def test(data_list):
             mesh.export(os.path.join(mesh_dir, '%s.obj' % shape_name))
 
     if len(list_p90) > 0:
-        logger.info('Time: %.2f sec\n' % time_sum)
+        logger.info('Time: %.2f sec, Infer time: %.2f sec (total), %.3f sec (avg), VRAM: %.1f MB (avg)\n' % (time_sum, infer_time_sum, np.mean(list_infer_time), np.mean(list_vram_used)))
         logger.info('Average || RMSE_U: %.3f, RMSE_O: %.3f, Correct orientation: %.3f %%' % (np.mean(list_rms), np.mean(list_rms_o), np.mean(list_p90)))
+        with open(eval_txt_path, 'a') as f:
+            f.write('-' * 70 + '\n')
+            f.write('%-30s  %8.3f  %8.3f  %8.3f  %8.3f  %8.1f\n' % ('Average', np.mean(list_rms), np.mean(list_rms_o), np.mean(list_p90), np.mean(list_infer_time), np.mean(list_vram_used)))
+            f.write('%-30s  %8s  %8s  %8s  %8.3f  %8s\n' % ('Infer total (sec)', '-', '-', '-', infer_time_sum, '-'))
         ss = ''
         for k, v in list_bad.items():
             ss += '%s: %.3f %%\n' % (k, v)
@@ -327,6 +356,9 @@ if args.data_set == 'NestPC':
     args.dis_k = 50
     # args.num_knn = 6
     args.lr = 0.0001
+
+if args.data_set == 'Medit':
+    args.dis_k = 25
 
 torch.cuda.set_device(args.gpu)
 _device = torch.device('cuda')

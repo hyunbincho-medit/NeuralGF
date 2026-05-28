@@ -5,6 +5,15 @@ import numpy as np
 import scipy.spatial as spatial
 import torch
 from torch.utils.data import Dataset
+import open3d as o3d
+
+
+def load_ply(filedir, filename):
+    path = os.path.join(filedir, 'ply', filename + '.ply')
+    pcd = o3d.io.read_point_cloud(path)
+    points = np.asarray(pcd.points, dtype=np.float32)
+    normals = np.asarray(pcd.normals, dtype=np.float32) if pcd.has_normals() else np.zeros_like(points)
+    return points, normals
 
 
 def load_data(filedir, filename, dtype=np.float32, wo=False):
@@ -42,6 +51,7 @@ class BaseDataset(Dataset):
         self.dis_scale = dis_scale
         self.num_split = 10
         self.max_point = int(3e5)
+        self.data_set = data_set
         self.data_dir = os.path.join(root, data_set)
 
         ### get all shape names
@@ -58,12 +68,14 @@ class BaseDataset(Dataset):
         self.cur_sets = cur_sets
 
     def get_data(self, shape_name):
-        pcl = load_data(filedir=self.data_dir, filename=shape_name + '.xyz', dtype=np.float32)[:, :3]
-
-        if os.path.exists(os.path.join(self.data_dir, shape_name + '.normals')):
-            normal_gt = load_data(filedir=self.data_dir, filename=shape_name + '.normals', dtype=np.float32)
+        if self.data_set == 'Medit':
+            pcl, normal_gt = load_ply(filedir=self.data_dir, filename=shape_name)
         else:
-            normal_gt = np.zeros_like(pcl)
+            pcl = load_data(filedir=self.data_dir, filename=shape_name + '.xyz', dtype=np.float32)[:, :3]
+            if os.path.exists(os.path.join(self.data_dir, shape_name + '.normals')):
+                normal_gt = load_data(filedir=self.data_dir, filename=shape_name + '.normals', dtype=np.float32)
+            else:
+                normal_gt = np.zeros_like(pcl)
 
         ### normalization
         pcl = normalization(pcl)

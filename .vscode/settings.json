@@ -15,29 +15,35 @@
     "debug.console.lineHeight": 18,
     "debug.internalConsoleOptions": "neverOpen",
     "python.analysis.exclude": [
+        "**/.*",
         "**/node_modules",
         "**/__pycache__",
         "**/build",
-        ".git",
         "myenv/**",
         "result*",
-        ".ply",
-        ".obj",
-        "server",
-        ".npy"
+        "**/*.ply",
+        "**/*.obj",
+        "**/*.npy",
+        "**/*.xyz",
+        "**/*.normals",
+        "**/*.pidx",
+        "server"
     ],
     "cursorpyright.analysis.autoImportCompletions": true,
     "cursorpyright.analysis.exclude": [
+        "**/.*",
         "**/node_modules",
         "**/__pycache__",
         "**/build",
-        ".git",
         "myenv/**",
         "result*",
-        ".ply",
-        ".obj",
-        "server",
-        ".npy"
+        "**/*.ply",
+        "**/*.obj",
+        "**/*.npy",
+        "**/*.xyz",
+        "**/*.normals",
+        "**/*.pidx",
+        "server"
     ],
     "cursorpyright.analysis.typeCheckingMode": "off",
     "editor.acceptSuggestionOnTab": false,
@@ -77,12 +83,5 @@
         "**/outputs": true,
         "**/.git": true
     },
-    // "python.analysis.exclude": [
-    //     "**/experiments_server/**",
-    //     "**/data/**",
-    //     "**/__pycache__/**",
-    //     "**/imagen-pytorch-main/**",
-    //     "**/torchScript/**",
-    // ]
 
 } 

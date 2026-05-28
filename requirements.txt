@@ -17,3 +17,4 @@ git+https://github.com/facebookresearch/pytorch3d.git@v0.6.2
 pymcubes==0.1.4
 trimesh
 gitpython
+open3d

@@ -34,7 +34,31 @@
             "justMyCode": false
         },
         {
-            "name": "Python: Test NeuralGF",
+            "name": "Python: Test NeuralGF - Medit",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/train_test.py",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "args": [
+                "--mode=test",
+                "--gpu=0",
+                "--data_set=Medit",
+                "--ckpt_dir=Medit_260528",
+                "--ckpt_iter=20000",
+                "--dataset_root=./dataset",
+                "--save_normal_npy=False",
+                "--save_normal_xyz=True",
+                "--save_mesh=True"
+
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            },
+            "justMyCode": false
+        },
+        {
+            "name": "Python: Test NeuralGF - PCPNet",
             "type": "debugpy",
             "request": "launch",
             "program": "${workspaceFolder}/train_test.py",
@@ -46,7 +70,31 @@
                 "--data_set=PCPNet",
                 "--ckpt_dir=231007_140818_PCPNet",
                 "--ckpt_iter=20000",
-                "--dataset_root=/mnt/d/repo_AI/NeuralGF-main/dataset",
+                "--dataset_root=./dataset",
+                "--save_normal_npy=False",
+                "--save_normal_xyz=True",
+                "--save_mesh=True"
+
+            ],
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}"
+            },
+            "justMyCode": false
+        },
+        {
+            "name": "Python: Test NeuralGF - FamousShape",
+            "type": "debugpy",
+            "request": "launch",
+            "program": "${workspaceFolder}/train_test.py",
+            "console": "integratedTerminal",
+            "cwd": "${workspaceFolder}",
+            "args": [
+                "--mode=test",
+                "--gpu=0",
+                "--data_set=FamousShape",
+                "--ckpt_dir=231017_211111_FamousShape",
+                "--ckpt_iter=20000",
+                "--dataset_root=./dataset",
                 "--save_normal_npy=False",
                 "--save_normal_xyz=True",
                 "--save_mesh=True"
